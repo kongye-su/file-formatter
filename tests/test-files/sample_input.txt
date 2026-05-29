@@ -1,0 +1,16 @@
+定义如下：
+
+设函数 f(x) = ax + b。
+
+
+其中 a 和 b 是常数。
+
+
+We have the following equation:
+
+y = mx + c
+
+where m is the slope.
+
+
+结束段落。
