@@ -2,6 +2,7 @@
 
 该脚本会在 Markdown 文件中将 LaTeX equation 环境转换为 $$，
 并在 TeX 文件中将 $$ 转换为带编号的 equation 环境。
+未指定 --output时会原地覆盖输入文件；指定 --output 时会写入新文件，并保持输入文件不变。
 """
 
 from __future__ import annotations

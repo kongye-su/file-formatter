@@ -7,6 +7,7 @@ Markdown/LaTeX 常见的 $$ ... $$，以及 LaTeX 的 equation/equation*
 
 脚本只调整公式块周围和内部的排版结构，不改写公式内容本身，也不会主动
 整理普通正文段落之间的空行。
+未指定 --output 时会原地覆盖输入文件；指定 --output 时会写入新文件，并保持输入文件不变。
 """
 
 from __future__ import annotations
