@@ -60,6 +60,20 @@ class ConvertMathDelimiterTests(unittest.TestCase):
 
         self.assertEqual(converter.convert_text_for_suffix(original, ".tex"), expected)
 
+    def test_tex_suffix_converts_dollars_at_start_without_leading_blank_line(self):
+        converter = self.load_module()
+        original = "$$\na+b\n$$\n"
+        expected = "\\begin{equation}\na+b\n\\end{equation}\n"
+
+        self.assertEqual(converter.convert_text_for_suffix(original, ".tex"), expected)
+
+    def test_tex_suffix_keeps_adjacent_inline_dollar_before_display_block(self):
+        converter = self.load_module()
+        original = "$bx+c$$$ax+b$$\n"
+        expected = "$bx+c$\n\\begin{equation}\nax+b\n\\end{equation}\n"
+
+        self.assertEqual(converter.convert_text_for_suffix(original, ".tex"), expected)
+
     def test_unknown_suffix_is_rejected(self):
         converter = self.load_module()
 

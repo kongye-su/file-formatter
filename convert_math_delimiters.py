@@ -2,7 +2,8 @@
 
 该脚本会在 Markdown 文件中将 LaTeX equation 环境转换为 $$，
 并在 TeX 文件中将 $$ 转换为带编号的 equation 环境。
-未指定 --output时会原地覆盖输入文件；指定 --output 时会写入新文件，并保持输入文件不变。
+
+未指定 --output 时会原地覆盖输入文件；指定 --output 时会写入新文件，并保持输入文件不变。
 """
 
 from __future__ import annotations
@@ -19,7 +20,11 @@ EQUATION_PATTERN = re.compile(
     r"\\end\{(?P=environment)\}",
     re.DOTALL,
 )
-DOLLAR_PATTERN = re.compile(r"\$\$(?P<body>.*?)\$\$", re.DOTALL)
+INLINE_OR_DISPLAY_DOLLAR_PATTERN = re.compile(
+    r"(?s)(?P<prefix>\$)?\$\$(?P<body>.*?)\$\$"
+)
+BEGIN_EQUATION_LINE_PATTERN = re.compile(r"([^\n])(\\begin\{equation\})")
+END_EQUATION_LINE_PATTERN = re.compile(r"(\\end\{equation\})(?=[^\n])")
 
 
 def _normalize_newlines(text: str) -> str:
@@ -46,7 +51,15 @@ def _equation_to_dollars(match: re.Match[str]) -> str:
 
 
 def _dollars_to_equation(match: re.Match[str]) -> str:
-    return _make_block(r"\begin{equation}", match.group("body"), r"\end{equation}")
+    prefix = match.group("prefix") or ""
+    body = match.group("body")
+    return prefix + _make_block(r"\begin{equation}", body, r"\end{equation}")
+
+
+def _normalize_equation_block_boundaries(text: str) -> str:
+    text = BEGIN_EQUATION_LINE_PATTERN.sub(r"\1\n\2", text)
+    text = END_EQUATION_LINE_PATTERN.sub(r"\1\n", text)
+    return text
 
 
 def convert_text_for_suffix(text: str, suffix: str) -> str:
@@ -56,7 +69,10 @@ def convert_text_for_suffix(text: str, suffix: str) -> str:
     if normalized_suffix == ".md":
         return EQUATION_PATTERN.sub(_equation_to_dollars, normalized_text)
     if normalized_suffix == ".tex":
-        return DOLLAR_PATTERN.sub(_dollars_to_equation, normalized_text)
+        converted = INLINE_OR_DISPLAY_DOLLAR_PATTERN.sub(
+            _dollars_to_equation, normalized_text
+        )
+        return _normalize_equation_block_boundaries(converted)
 
     raise ValueError(f"Unsupported file suffix {suffix!r}; expected .md or .tex.")
 
