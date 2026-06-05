@@ -1,3 +1,8 @@
+"""清理文本中特定位置的多余空行。
+
+该脚本会删除冒号、"其中"、"where" 等模式附近不需要的连续空行。
+"""
+
 from __future__ import annotations
 
 import argparse

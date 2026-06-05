@@ -1,3 +1,9 @@
+"""按文件后缀转换段间公式定界符。
+
+该脚本会在 Markdown 文件中将 LaTeX equation 环境转换为 $$，
+并在 TeX 文件中将 $$ 转换为带编号的 equation 环境。
+"""
+
 from __future__ import annotations
 
 import argparse
