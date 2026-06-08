@@ -13,18 +13,14 @@ from pathlib import Path
 
 
 COLON_TRAILING_BLANKS = re.compile(r"([:：][ \t]*\n)(?:[ \t]*\n)+")
-KEYWORD_TRAILING_BLANKS = re.compile(
-    r"(^[ \t]*(?:其中|where)[^\n]*\n)(?:[ \t]*\n)+", re.MULTILINE | re.IGNORECASE
-)
 KEYWORD_LEADING_BLANKS = re.compile(
-    r"(\n)(?:[ \t]*\n)+(?=[ \t]*(?:其中|where))", re.IGNORECASE
+    r"(\n)(?:[ \t]*\n)+(?=[ \t]*(?:其中|where|则|即|并且))", re.IGNORECASE
 )
 
 
 def format_text(text: str) -> str:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     result = COLON_TRAILING_BLANKS.sub(r"\1", normalized)
-    result = KEYWORD_TRAILING_BLANKS.sub(r"\1", result)
     result = KEYWORD_LEADING_BLANKS.sub(r"\1", result)
     return result
 
