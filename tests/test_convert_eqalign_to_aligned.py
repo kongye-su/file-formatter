@@ -142,6 +142,31 @@ class EqalignConverterTests(unittest.TestCase):
             self.assertNotEqual(completed.returncode, 0)
             self.assertIn("Unclosed \\eqalign block.", completed.stderr)
 
+    def test_cli_non_tex_file_is_left_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            input_path = Path(tmpdir) / "input.txt"
+            input_text = "\\eqalign{a &= b}\n"
+            input_path.write_text(input_text, encoding="utf-8")
+
+            completed = self.run_cli(str(input_path))
+
+            self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+            self.assertEqual(input_path.read_text(encoding="utf-8"), input_text)
+
+    def test_cli_non_tex_file_does_not_create_output(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            input_path = tmp_path / "input.md"
+            output_path = tmp_path / "output.md"
+            input_text = "\\eqalign{m &= n}\n"
+            input_path.write_text(input_text, encoding="utf-8")
+
+            completed = self.run_cli(str(input_path), "--output", str(output_path))
+
+            self.assertEqual(completed.returncode, 0, msg=completed.stderr)
+            self.assertEqual(input_path.read_text(encoding="utf-8"), input_text)
+            self.assertFalse(output_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

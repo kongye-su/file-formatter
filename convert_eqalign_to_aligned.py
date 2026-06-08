@@ -1,7 +1,10 @@
 r"""将文本中的 \eqalign{...} 转换为 \begin{aligned}...\end{aligned}。
 
-该脚本处理包含 TeX 数学公式的文本文件，只替换 \eqalign 外层结构，
-不补其他数学环境。未指定 --output 时原地覆盖输入文件；指定 --output 时写入新文件。
+该脚本仅在输入文件为 .tex 时处理包含 TeX 数学公式的文本内容，只替换
+\eqalign 外层结构，不补其他数学环境。若输入文件不是 .tex，则直接退出且
+不修改输入文件，也不创建 --output 指定的输出文件。
+
+未指定 --output 时原地覆盖输入文件；指定 --output 时写入新文件。
 """
 
 from __future__ import annotations
@@ -87,6 +90,9 @@ def main(argv: list[str] | None = None) -> int:
 
     input_path = Path(args.input_file)
     output_path = Path(args.output) if args.output else None
+
+    if input_path.suffix.lower() != ".tex":
+        return 0
 
     try:
         convert_file(input_path, output_path)
