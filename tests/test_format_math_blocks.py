@@ -57,6 +57,24 @@ class FormatterTests(unittest.TestCase):
         expected = "$$\na  +  b\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
+    def test_cr_splits_into_lines_and_is_preserved(self):
+        formatter = self.load_module()
+        original = "$$\na \\cr b\n$$\n"
+        expected = "$$\na\\cr \nb\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_cr_with_newline_around_marker(self):
+        formatter = self.load_module()
+        original = "$$\na\n\\cr\nb\n$$\n"
+        expected = "$$\na\\cr \nb\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_control_word_starting_with_cr_does_not_break(self):
+        formatter = self.load_module()
+        original = "$$\n\\create x\ny\n$$\n"
+        expected = "$$\n\\create x y\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
     def test_inline_before_display_adjacent_dollars(self):
         formatter = self.load_module()
         original = "$a$$$b$$\n"

@@ -125,25 +125,29 @@ def _normalize_after_formula(text: str) -> str:
 
 
 _NEWLINE_WHITESPACE = re.compile(r"[ \t\r]*\n[ \t\r\n]*")
+_LINE_BREAK = re.compile(r"(\\\\|\\cr(?![a-zA-Z]))")
 
 
 def _format_inner_text(inner_text: str) -> str:
     """规范化行间公式内部换行。
 
-    以字面量 \\（两个反斜杠）切分逻辑行；逻辑行内含换行的空白序列压成一个
-    空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后以 "\\ \n"
-    （两个反斜杠 + 空格 + 换行）重新拼接，空格补在 \\ 之后。
+    以换行标记 \\（两个反斜杠）或 \\cr 切分逻辑行；逻辑行内含换行的空白序列
+    压成一个空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后在每个
+    换行标记后补 " \n"（空格 + 换行）重新拼接，换行标记按原样保留。
     """
     if inner_text.strip(" \t\r\n") == "":
         return ""
 
-    logical_lines = inner_text.split("\\\\")
-    rendered_lines = []
-    for line in logical_lines:
-        collapsed = _NEWLINE_WHITESPACE.sub(" ", line)
-        rendered_lines.append(collapsed.strip(" \t"))
+    pieces = _LINE_BREAK.split(inner_text)
+    rendered: list[str] = []
+    for index, piece in enumerate(pieces):
+        if index % 2 == 1:
+            rendered.append(piece + " \n")
+            continue
+        collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
+        rendered.append(collapsed.strip(" \t"))
 
-    return "\\\\ \n".join(rendered_lines)
+    return "".join(rendered)
 
 
 def _format_formula_segment(segment: FormulaSegment) -> str:
