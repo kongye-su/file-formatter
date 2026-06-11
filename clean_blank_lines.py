@@ -1,6 +1,6 @@
 """清理文本中特定位置的多余空行。
 
-该脚本会删除冒号、"其中"、"where" 等模式附近不需要的连续空行。
+该脚本仅在输入文件为 .tex 时会删除冒号、"其中"、"where" 等模式附近不需要的连续空行。
 未指定 --output 时会原地覆盖输入文件；指定 --output 时会写入新文件，
 并保持输入文件不变。
 """
@@ -42,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
 
     input_path = Path(args.input_file)
     output_path = Path(args.output) if args.output else None
+    if input_path.suffix.lower() != ".md":
+        return 0
     format_file(input_path, output_path)
     return 0
 
