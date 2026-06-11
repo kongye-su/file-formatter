@@ -2,11 +2,13 @@
 
 该脚本用于整理文本文件里的段间数学公式块，支持两类公式标记：
 Markdown/LaTeX 常见的 $$ ... $$，以及 LaTeX 的 equation/equation*
-环境。脚本会把公式起始标记、公式内容、结束标记拆分成独立行，
-清理公式块内部的空白行，并处理公式标记与普通正文混在同一行的情况。
+环境。脚本会把公式起始标记、公式内容、结束标记拆分成独立行，并规范化公式
+内部的换行：仅保留以 \\（两个反斜杠）标记的换行，其余换行一律删除，相邻行
+内容用一个空格拼接，避免拼接后相邻记号粘连。
 
-脚本只调整公式块周围和内部的排版结构，不改写公式内容本身，也不会主动
-整理普通正文段落之间的空行。
+为正确识别 $$$ 这类行内、行间公式紧邻的情形，脚本也会扫描行内公式
+（$ ... $）的边界，但行内公式仅用于定界，内容原样保留，不做任何改写。
+脚本不整理普通正文段落之间的空行。
 未指定 --output 时会原地覆盖输入文件；指定 --output 时会写入新文件，并保持输入文件不变。
 """
 
@@ -18,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-OPEN_PATTERN = re.compile(r"\$\$|\\begin\{(equation\*?)\}(?:\[[^\]\r\n]*\])?")
+OPEN_PATTERN = re.compile(r"\$|\\begin\{(equation\*?)\}(?:\[[^\]\r\n]*\])?")
 
 
 @dataclass
@@ -29,37 +31,64 @@ class FormulaSegment:
 
 
 def parse_segments(text: str) -> list[str | FormulaSegment]:
+    """把文本切分为普通文本片段与行间公式片段。
+
+    左到右扫描，区分行内公式（$ ... $）与行间公式（$$ ... $$）。行内公式
+    仅用于定界，连同起止符原样并入普通文本片段，不会成为 FormulaSegment。
+    这样可以正确处理 $$$ 这类行内、行间公式紧邻的情形。
+    """
     segments: list[str | FormulaSegment] = []
     position = 0
+    text_start = 0
 
     while True:
         match = OPEN_PATTERN.search(text, position)
         if match is None:
-            segments.append(text[position:])
+            segments.append(text[text_start:])
             return segments
 
-        if match.start() > position:
-            segments.append(text[position:match.start()])
+        token = match.group(0)
 
-        start_marker = match.group(0)
-        if start_marker == "$$":
-            end_marker = "$$"
-        else:
-            environment_name = match.group(1)
-            end_marker = f"\\end{{{environment_name}}}"
+        if token == "$":
+            if match.end() < len(text) and text[match.end()] == "$":
+                body_start = match.start() + 2
+                end_index = text.find("$$", body_start)
+                if end_index == -1:
+                    raise ValueError("Missing closing '$$' for display math")
+                segments.append(text[text_start:match.start()])
+                segments.append(
+                    FormulaSegment(
+                        start_marker="$$",
+                        inner_text=text[body_start:end_index],
+                        end_marker="$$",
+                    )
+                )
+                position = end_index + 2
+                text_start = position
+                continue
 
+            end_index = text.find("$", match.end())
+            if end_index == -1:
+                raise ValueError("Missing closing '$' for inline math")
+            position = end_index + 1
+            continue
+
+        environment_name = match.group(1)
+        end_marker = f"\\end{{{environment_name}}}"
         end_index = text.find(end_marker, match.end())
         if end_index == -1:
-            raise ValueError(f"Missing closing marker for {start_marker!r}")
+            raise ValueError(f"Missing closing marker for {token!r}")
 
+        segments.append(text[text_start:match.start()])
         segments.append(
             FormulaSegment(
-                start_marker=start_marker,
+                start_marker=token,
                 inner_text=text[match.end():end_index],
                 end_marker=end_marker,
             )
         )
         position = end_index + len(end_marker)
+        text_start = position
 
 
 def _normalize_before_formula(text: str) -> str:
@@ -95,20 +124,26 @@ def _normalize_after_formula(text: str) -> str:
     return "\n" + first_line.lstrip(" \t\r") + separator + remainder
 
 
+_NEWLINE_WHITESPACE = re.compile(r"[ \t\r]*\n[ \t\r\n]*")
+
+
 def _format_inner_text(inner_text: str) -> str:
-    lines = inner_text.split("\n")
-    kept_lines = [line for line in lines if line.strip(" \t\r") != ""]
-    if not kept_lines:
+    """规范化行间公式内部换行。
+
+    以字面量 \\（两个反斜杠）切分逻辑行；逻辑行内含换行的空白序列压成一个
+    空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后以 "\\ \n"
+    （两个反斜杠 + 空格 + 换行）重新拼接，空格补在 \\ 之后。
+    """
+    if inner_text.strip(" \t\r\n") == "":
         return ""
 
-    first_prefix = lines[0]
-    last_suffix = lines[-1]
-    if first_prefix.strip(" \t\r") != "":
-        kept_lines[0] = kept_lines[0].lstrip(" \t\r")
-    if last_suffix.strip(" \t\r") != "":
-        kept_lines[-1] = kept_lines[-1].rstrip(" \t\r")
+    logical_lines = inner_text.split("\\\\")
+    rendered_lines = []
+    for line in logical_lines:
+        collapsed = _NEWLINE_WHITESPACE.sub(" ", line)
+        rendered_lines.append(collapsed.strip(" \t"))
 
-    return "\n".join(kept_lines)
+    return "\\\\ \n".join(rendered_lines)
 
 
 def _format_formula_segment(segment: FormulaSegment) -> str:

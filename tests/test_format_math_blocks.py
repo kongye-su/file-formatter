@@ -27,10 +27,63 @@ class FormatterTests(unittest.TestCase):
             text=True,
         )
 
-    def test_dollar_block_removes_leading_blank_lines_and_internal_blank_lines(self):
+    def test_dollar_block_joins_internal_lines_with_single_space(self):
         formatter = self.load_module()
         original = "Para\n\n$$\na+b\n\n c+d\n$$\n\nTail\n"
-        expected = "Para\n$$\na+b\n c+d\n$$\n\nTail\n"
+        expected = "Para\n$$\na+b c+d\n$$\n\nTail\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_double_backslash_splits_into_lines(self):
+        formatter = self.load_module()
+        original = "$$\na\\\\\nb\n$$\n"
+        expected = "$$\na\\\\ \nb\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_mid_line_double_backslash_also_breaks(self):
+        formatter = self.load_module()
+        original = "$$\na \\\\ b\n$$\n"
+        expected = "$$\na\\\\ \nb\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_single_backslash_does_not_break(self):
+        formatter = self.load_module()
+        original = "$$\n\\frac{a}{b}\n+ c\n$$\n"
+        expected = "$$\n\\frac{a}{b} + c\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_intra_line_multiple_spaces_preserved(self):
+        formatter = self.load_module()
+        original = "$$\na  +  b\n$$\n"
+        expected = "$$\na  +  b\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_inline_before_display_adjacent_dollars(self):
+        formatter = self.load_module()
+        original = "$a$$$b$$\n"
+        expected = "$a$\n$$\nb\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_display_before_inline_adjacent_dollars(self):
+        formatter = self.load_module()
+        original = "$$a$$$b$"
+        expected = "$$\na\n$$\n$b$"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_inline_math_with_internal_newline_is_not_rewritten(self):
+        formatter = self.load_module()
+        original = "x $a +\nb$ y\n"
+        expected = "x $a +\nb$ y\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_unclosed_inline_math_raises(self):
+        formatter = self.load_module()
+        with self.assertRaises(ValueError):
+            formatter.format_text("text $a + b\n")
+
+    def test_equation_environment_joins_internal_lines(self):
+        formatter = self.load_module()
+        original = "\\begin{equation*}[opt]\nx\n= y\n\\end{equation*}\n"
+        expected = "\\begin{equation*}[opt]\nx = y\n\\end{equation*}\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_dollar_block_splits_same_line_text_before_and_after_formula(self):
