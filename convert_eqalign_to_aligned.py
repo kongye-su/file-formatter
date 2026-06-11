@@ -1,4 +1,4 @@
-"""将tex文件中的 \eqalign{...} 转换为 \begin{aligned}...\end{aligned}。
+r"""将tex文件中的 \eqalign{...} 转换为 \begin{aligned}...\end{aligned}。
 
 该脚本仅在输入文件为 .tex 时处理包含 TeX 数学公式的文本内容，只替换
 \eqalign 外层结构，不补其他数学环境。若输入文件不是 .tex，则直接退出且
