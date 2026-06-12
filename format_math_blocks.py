@@ -3,8 +3,9 @@
 该脚本用于整理文本文件里的段间数学公式块，支持两类公式标记：
 Markdown/LaTeX 常见的 $$ ... $$，以及 LaTeX 的 equation/equation*
 环境。脚本会把公式起始标记、公式内容、结束标记拆分成独立行，并规范化公式
-内部的换行：仅保留以 \\（两个反斜杠）标记的换行，其余换行一律删除，相邻行
-内容用一个空格拼接，避免拼接后相邻记号粘连。
+内部的换行：仅保留以 \\（两个反斜杠）或 \cr 标记的换行，其余换行一律删除，
+相邻行内容用一个空格拼接，避免拼接后相邻记号粘连。脚本还会删除公式末尾多余的
+英文标点（半角逗号、句点），但保留 \, \. 这类渲染后并非标点的 LaTeX 命令。
 
 为正确识别 $$$ 这类行内、行间公式紧邻的情形，脚本也会扫描行内公式
 （$ ... $）的边界，但行内公式仅用于定界，内容原样保留，不做任何改写。
@@ -128,24 +129,52 @@ _NEWLINE_WHITESPACE = re.compile(r"[ \t\r]*\n[ \t\r\n]*")
 _LINE_BREAK = re.compile(r"(\\\\|\\cr(?![a-zA-Z]))")
 
 
-def _format_inner_text(inner_text: str) -> str:
-    """规范化行间公式内部换行。
+def _strip_trailing_punctuation(text: str) -> str:
+    """删除行间公式末尾多余的英文标点（半角逗号、句点）。
 
-    以换行标记 \\（两个反斜杠）或 \\cr 切分逻辑行；逻辑行内含换行的空白序列
+    论文中行间公式末尾的 , 或 . 通常是正文句子的标点，不属于公式本身，应删除。
+    但 LaTeX 中 \, （细空格）、\. （点重音）等命令在渲染后并非标点，必须保留。
+    判定方式：仅当末尾的 , 或 . 之前的连续反斜杠为偶数个（含 0 个）时，才视作
+    渲染为标点的字面字符并删除；为奇数个时说明它是 \, / \. 这类命令，保留。
+    多个连续的字面标点会被反复删除。
+    """
+    result = text.rstrip(" \t")
+    while result and result[-1] in ",.":
+        backslashes = 0
+        cursor = len(result) - 2
+        while cursor >= 0 and result[cursor] == "\\":
+            backslashes += 1
+            cursor -= 1
+        if backslashes % 2 == 1:
+            break
+        result = result[: len(result) - 1].rstrip(" \t")
+
+    return result
+
+
+def _format_inner_text(inner_text: str) -> str:
+    """规范化行间公式内部换行，并删除公式末尾多余的英文标点。
+
+    以换行标记 \\（两个反斜杠）或 \cr 切分逻辑行；逻辑行内含换行的空白序列
     压成一个空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后在每个
-    换行标记后补 " \n"（空格 + 换行）重新拼接，换行标记按原样保留。
+    换行标记后补 " \n"（空格 + 换行）重新拼接，换行标记按原样保留。整条公式
+    末尾若以字面英文逗号或句点结尾（非 \, / \. 等 LaTeX 命令），将其删除。
     """
     if inner_text.strip(" \t\r\n") == "":
         return ""
 
     pieces = _LINE_BREAK.split(inner_text)
+    last_content_index = len(pieces) - 1
     rendered: list[str] = []
     for index, piece in enumerate(pieces):
         if index % 2 == 1:
             rendered.append(piece + " \n")
             continue
         collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
-        rendered.append(collapsed.strip(" \t"))
+        stripped = collapsed.strip(" \t")
+        if index == last_content_index:
+            stripped = _strip_trailing_punctuation(stripped)
+        rendered.append(stripped)
 
     return "".join(rendered)
 

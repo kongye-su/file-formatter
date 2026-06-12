@@ -69,6 +69,42 @@ class FormatterTests(unittest.TestCase):
         expected = "$$\na\\cr \nb\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
+    def test_trailing_comma_is_removed(self):
+        formatter = self.load_module()
+        original = "$$\nx = y,\n$$\n"
+        expected = "$$\nx = y\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_trailing_period_is_removed(self):
+        formatter = self.load_module()
+        original = "$$\nx = y.\n$$\n"
+        expected = "$$\nx = y\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_trailing_thinspace_command_is_preserved(self):
+        formatter = self.load_module()
+        original = "$$\nx = y\\,\n$$\n"
+        expected = "$$\nx = y\\,\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_multiple_trailing_punctuation_is_removed(self):
+        formatter = self.load_module()
+        original = "$$\nx = y.,\n$$\n"
+        expected = "$$\nx = y\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_trailing_punctuation_with_space_before_close(self):
+        formatter = self.load_module()
+        original = "$$\nx = y ,  \n$$\n"
+        expected = "$$\nx = y\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
+    def test_internal_punctuation_is_not_removed(self):
+        formatter = self.load_module()
+        original = "$$\na, b = c\n$$\n"
+        expected = "$$\na, b = c\n$$\n"
+        self.assertEqual(formatter.format_text(original), expected)
+
     def test_control_word_starting_with_cr_does_not_break(self):
         formatter = self.load_module()
         original = "$$\n\\create x\ny\n$$\n"
