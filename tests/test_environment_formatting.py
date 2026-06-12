@@ -1,11 +1,14 @@
 """Tests for environment formatting within display math."""
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
+SCRIPT_PATH = REPO_ROOT / "format_math_blocks.py"
 
 import format_math_blocks
 
@@ -161,6 +164,72 @@ class InteractionWithExistingFeaturesTests(unittest.TestCase):
         expected = "$$\n\ta + b c + d\n\t\\begin{array}{c}\n\t\tx\n\t\\end{array}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
+
+
+class CLIEnvironmentTests(unittest.TestCase):
+    def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), *args],
+            cwd=REPO_ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_cli_formats_nested_environments(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            input_path = tmp_path / "input.txt"
+            input_text = (
+                "Text\n$$\n\\begin{array}{c} \\begin{pmatrix} 1 \\\\ 2 \\end{pmatrix} \\end{array}\n$$\n"
+            )
+            input_path.write_text(input_text, encoding="utf-8")
+
+            completed = self.run_cli(str(input_path))
+
+            self.assertEqual(
+                completed.returncode,
+                0,
+                msg=f"CLI failed with stderr: {completed.stderr}",
+            )
+            result = input_path.read_text(encoding="utf-8")
+            expected = (
+                "Text\n$$\n"
+                "\t\\begin{array}{c}\n"
+                "\t\t\\begin{pmatrix}\n"
+                "\t\t\t1\\\\ \n"
+                "\t\t\t2\n"
+                "\t\t\\end{pmatrix}\n"
+                "\t\\end{array}\n"
+                "$$\n"
+            )
+            self.assertEqual(result, expected)
+
+    def test_cli_with_output_flag_formats_environments(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            input_path = tmp_path / "input.txt"
+            output_path = tmp_path / "output.txt"
+            input_text = "$$\n\\begin{cases} a \\\\ b \\end{cases}\n$$\n"
+            input_path.write_text(input_text, encoding="utf-8")
+
+            completed = self.run_cli(str(input_path), "--output", str(output_path))
+
+            self.assertEqual(
+                completed.returncode,
+                0,
+                msg=f"CLI failed with stderr: {completed.stderr}",
+            )
+            self.assertEqual(input_path.read_text(encoding="utf-8"), input_text)
+            expected = (
+                "$$\n"
+                "\t\\begin{cases}\n"
+                "\t\ta\\\\ \n"
+                "\t\tb\n"
+                "\t\\end{cases}\n"
+                "$$\n"
+            )
+            self.assertEqual(output_path.read_text(encoding="utf-8"), expected)
 
 
 if __name__ == "__main__":
