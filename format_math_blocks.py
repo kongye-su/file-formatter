@@ -127,6 +127,134 @@ def _normalize_after_formula(text: str) -> str:
 
 _NEWLINE_WHITESPACE = re.compile(r"[ \t\r]*\n[ \t\r\n]*")
 _LINE_BREAK = re.compile(r"(\\\\|\\cr(?![a-zA-Z]))")
+_ENV_BEGIN = re.compile(r"\\begin\{([^}]+)\}")
+
+
+def _strip_star(env_name: str) -> str:
+    """去除环境名末尾的星号（如果有）。
+
+    用于宽松匹配 \begin{aligned*} 与 \end{aligned} 这类配对。
+    """
+    return env_name.rstrip("*")
+
+
+def _find_matching_end(text: str, start_pos: int, begin_env_name: str) -> tuple[int, str]:
+    """找到与 \begin{begin_env_name} 配对的 \end{...}。
+
+    采用深度计数法处理同名环境嵌套。宽松匹配：去除星号后比较环境名。
+
+    参数：
+        text: 要搜索的文本
+        start_pos: 从哪个位置开始搜索（通常是 \begin 匹配结束后的位置）
+        begin_env_name: \begin 的环境名（可能带星号）
+
+    返回：
+        (end_position, end_marker) 元组
+        end_position 是 \end{...} 的起始位置
+        end_marker 是完整的 \end{...} 字符串
+
+    抛出：
+        ValueError: 如果找不到匹配的 \end
+    """
+    begin_name_normalized = _strip_star(begin_env_name)
+    depth = 1
+    position = start_pos
+
+    end_pattern = re.compile(r"\\end\{([^}]+)\}")
+    begin_pattern = re.compile(r"\\begin\{([^}]+)\}")
+
+    while depth > 0:
+        next_begin = begin_pattern.search(text, position)
+        next_end = end_pattern.search(text, position)
+
+        if next_end is None:
+            raise ValueError(
+                f"Missing closing marker for \\begin{{{begin_env_name}}}"
+            )
+
+        if next_begin is not None and next_begin.start() < next_end.start():
+            nested_name = next_begin.group(1)
+            if _strip_star(nested_name) == begin_name_normalized:
+                depth += 1
+            position = next_begin.end()
+        else:
+            end_name = next_end.group(1)
+            if _strip_star(end_name) == begin_name_normalized:
+                depth -= 1
+                if depth == 0:
+                    return (next_end.start(), next_end.group(0))
+            position = next_end.end()
+
+    raise ValueError(f"Missing closing marker for \\begin{{{begin_env_name}}}")
+
+
+@dataclass
+class _EnvironmentFragment:
+    """表示一个环境片段及其内容。"""
+    env_name: str
+    begin_marker: str
+    inner_content: str
+    end_marker: str
+
+
+def _split_environments(text: str) -> list[str | _EnvironmentFragment]:
+    """将文本切分为普通文本片段与环境片段交替排列的列表。
+
+    返回列表中：
+    - 偶数索引：普通文本片段（str，可能为空）
+    - 奇数索引：环境片段（_EnvironmentFragment）
+
+    示例：
+        "x = \\begin{array} a \\\\ b \\end{array} + y"
+        -> ["x = ", _EnvironmentFragment(...), " + y"]
+    """
+    fragments: list[str | _EnvironmentFragment] = []
+    position = 0
+
+    while True:
+        match = _ENV_BEGIN.search(text, position)
+        if match is None:
+            fragments.append(text[position:])
+            break
+
+        env_name = match.group(1)
+
+        # begin_marker 包含 \begin{env_name} 以及紧随其后的任何 {...} 参数
+        # 例如 \begin{array}{cc} 中，begin_marker 应该是整个 "\begin{array}{cc}"
+        begin_start = match.start()
+        cursor = match.end()
+
+        # 跳过紧随 \begin{env_name} 后的所有 {...} 参数
+        while cursor < len(text) and text[cursor:cursor+1] == "{":
+            brace_count = 1
+            cursor += 1
+            while cursor < len(text) and brace_count > 0:
+                if text[cursor] == "{":
+                    brace_count += 1
+                elif text[cursor] == "}":
+                    brace_count -= 1
+                cursor += 1
+
+        begin_marker = text[begin_start:cursor]
+        begin_end = cursor
+
+        try:
+            end_pos, end_marker = _find_matching_end(text, begin_end, env_name)
+        except ValueError:
+            raise
+
+        fragments.append(text[position:begin_start])
+        fragments.append(
+            _EnvironmentFragment(
+                env_name=env_name,
+                begin_marker=begin_marker,
+                inner_content=text[begin_end:end_pos],
+                end_marker=end_marker,
+            )
+        )
+        position = end_pos + len(end_marker)
+
+    return fragments
 
 
 def _strip_trailing_punctuation(text: str) -> str:
@@ -152,31 +280,115 @@ def _strip_trailing_punctuation(text: str) -> str:
     return result
 
 
-def _format_inner_text(inner_text: str) -> str:
+def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
     """规范化行间公式内部换行，并删除公式末尾多余的英文标点。
 
     以换行标记 \\（两个反斜杠）或 \cr 切分逻辑行；逻辑行内含换行的空白序列
     压成一个空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后在每个
     换行标记后补 " \n"（空格 + 换行）重新拼接，换行标记按原样保留。整条公式
     末尾若以字面英文逗号或句点结尾（非 \, / \. 等 LaTeX 命令），将其删除。
+
+    对于环境（\begin{...} ... \end{...}），递归格式化其内容，使起止符独占行
+    并按嵌套层级缩进。
+
+    参数：
+        inner_text: 行间公式内部文本
+        indent_level: 当前缩进层级（0 表示公式内最外层；
+                      当有环境时，从 1 个 tab 开始；
+                      每嵌套一层环境递增 1）
     """
     if inner_text.strip(" \t\r\n") == "":
         return ""
 
-    pieces = _LINE_BREAK.split(inner_text)
-    last_content_index = len(pieces) - 1
-    rendered: list[str] = []
-    for index, piece in enumerate(pieces):
-        if index % 2 == 1:
-            rendered.append(piece + " \n")
-            continue
-        collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
-        stripped = collapsed.strip(" \t")
-        if index == last_content_index:
-            stripped = _strip_trailing_punctuation(stripped)
-        rendered.append(stripped)
+    # 检查递归深度限制
+    if indent_level > 20:
+        raise ValueError("Environment nesting too deep (max 20 levels)")
 
-    return "".join(rendered)
+    # 切分环境与普通文本
+    fragments = _split_environments(inner_text)
+
+    # 如果没有环境且在最外层（indent_level == 0），应用原有的换行拼接逻辑
+    # （无缩进，保持向后兼容）。但如果 indent_level > 0，说明我们在环境内部，
+    # 需要应用缩进。
+    if len(fragments) == 1 and isinstance(fragments[0], str) and indent_level == 0:
+        pieces = _LINE_BREAK.split(inner_text)
+        last_content_index = len(pieces) - 1
+        rendered: list[str] = []
+        for index, piece in enumerate(pieces):
+            if index % 2 == 1:
+                rendered.append(piece + " \n")
+                continue
+            collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
+            stripped = collapsed.strip(" \t")
+            if index == last_content_index:
+                stripped = _strip_trailing_punctuation(stripped)
+            if stripped:
+                rendered.append(stripped)
+        return "".join(rendered)
+
+    # 有环境的情况，或在环境内部（indent_level > 0）：应用缩进
+    # indent_level=0 对应 1 个 tab，indent_level=1 对应 2 个 tab，等等
+    indent = "\t" * (indent_level + 1)
+
+    # 处理含环境的情况
+    output_parts: list[str] = []
+    for i, fragment in enumerate(fragments):
+        if isinstance(fragment, str):
+            # 普通文本片段：应用换行拼接逻辑
+            if fragment.strip(" \t\r\n") == "":
+                continue
+            pieces = _LINE_BREAK.split(fragment)
+            for index, piece in enumerate(pieces):
+                if index % 2 == 1:
+                    # 这是换行标记 (\\ 或 \cr)
+                    output_parts.append(piece + " \n")
+                    continue
+                # 这是普通文本内容
+                collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
+                stripped = collapsed.strip(" \t")
+                if stripped:
+                    # 如果这不是最后一个 piece，或者后面还有环境，需要确保有换行
+                    output_parts.append(indent + stripped)
+                    # 如果这是最后一个文本片段的最后一个 piece，
+                    # 且后面还有内容（环境），则加换行
+                    if index == len(pieces) - 1 and i < len(fragments) - 1:
+                        output_parts.append("\n")
+        else:
+            # 环境片段：递归格式化
+            env_frag = fragment
+            # 确保前面有换行（如果前面有内容）
+            if output_parts and not output_parts[-1].endswith("\n"):
+                output_parts.append("\n")
+            # 输出 \begin{...} 独占一行
+            output_parts.append(indent + env_frag.begin_marker + "\n")
+            # 递归格式化环境内容（indent_level + 1 会产生更深的缩进）
+            formatted_inner = _format_inner_text(
+                env_frag.inner_content, indent_level + 1
+            )
+            if formatted_inner:
+                output_parts.append(formatted_inner)
+                # 确保环境内容后有换行
+                if not formatted_inner.endswith("\n"):
+                    output_parts.append("\n")
+            # 输出 \end{...} 独占一行
+            output_parts.append(indent + env_frag.end_marker)
+            # 如果后面还有内容，加换行
+            if i < len(fragments) - 1:
+                output_parts.append("\n")
+
+    result = "".join(output_parts)
+
+    # 去除末尾的单个换行（如果有），因为 _format_formula_segment 会添加
+    if result.endswith("\n"):
+        result = result[:-1]
+
+    # 仅在最外层删除末尾标点
+    if indent_level == 0:
+        result = _strip_trailing_punctuation(result)
+        # 删除标点后可能留下的尾部空白（包括换行）
+        result = result.rstrip(" \t\n")
+
+    return result
 
 
 def _format_formula_segment(segment: FormulaSegment) -> str:
