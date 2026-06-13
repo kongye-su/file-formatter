@@ -1,4 +1,4 @@
-"""规范化文本中的段间公式块排版。
+r"""规范化文本中的段间公式块排版。
 
 该脚本用于整理文本文件里的段间数学公式块，支持两类公式标记：
 Markdown/LaTeX 常见的 $$ ... $$，以及 LaTeX 的 equation/equation*
@@ -136,7 +136,7 @@ _ENV_BEGIN = re.compile(r"\\begin\{([^}]+)\}")
 
 
 def _strip_star(env_name: str) -> str:
-    """去除环境名末尾的星号（如果有）。
+    r"""去除环境名末尾的星号（如果有）。
 
     用于宽松匹配 \begin{aligned*} 与 \end{aligned} 这类配对。
     """
@@ -144,7 +144,7 @@ def _strip_star(env_name: str) -> str:
 
 
 def _find_matching_end(text: str, start_pos: int, begin_env_name: str) -> tuple[int, str]:
-    """找到与 \begin{begin_env_name} 配对的 \end{...}。
+    r"""找到与 \begin{begin_env_name} 配对的 \end{...}。
 
     采用深度计数法处理同名环境嵌套。宽松匹配：去除星号后比较环境名。
 
@@ -263,7 +263,7 @@ def _split_environments(text: str) -> list[str | _EnvironmentFragment]:
 
 
 def _strip_trailing_punctuation(text: str) -> str:
-    """删除行间公式末尾多余的英文标点（半角逗号、句点）。
+    r"""删除行间公式末尾多余的英文标点（半角逗号、句点）。
 
     论文中行间公式末尾的 , 或 . 通常是正文句子的标点，不属于公式本身，应删除。
     但 LaTeX 中 \, （细空格）、\. （点重音）等命令在渲染后并非标点，必须保留。
@@ -286,7 +286,7 @@ def _strip_trailing_punctuation(text: str) -> str:
 
 
 def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
-    """规范化行间公式内部换行，并删除公式末尾多余的英文标点。
+    r"""规范化行间公式内部换行，并删除公式末尾多余的英文标点。
 
     以换行标记 \\（两个反斜杠）或 \cr 切分逻辑行；逻辑行内含换行的空白序列
     压成一个空格，不含换行的空白保持原样；逐行去除首尾水平空白；最后在每个
