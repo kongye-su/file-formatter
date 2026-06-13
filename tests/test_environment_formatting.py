@@ -154,8 +154,16 @@ class InteractionWithExistingFeaturesTests(unittest.TestCase):
 
     def test_trailing_punctuation_removed_only_at_outermost_level(self):
         original = "$$\n\\begin{cases} a, \\end{cases},\n$$\n"
-        # Inner comma preserved, outer comma removed
+        # Cases environment is special: punctuation inside preserved
+        # Outer comma after \end{cases} is removed
         expected = "$$\n\t\\begin{cases}\n\t\ta,\n\t\\end{cases}\n$$\n"
+        result = format_math_blocks.format_text(original)
+        self.assertEqual(result, expected)
+
+    def test_trailing_punctuation_removed_in_nested_non_cases_environments(self):
+        # For non-cases environments (like aligned), trailing punctuation should be removed
+        original = "$$\n\\begin{aligned} a \\\\ b. \\end{aligned}\n$$\n"
+        expected = "$$\n\t\\begin{aligned}\n\t\ta \\\\ \n\t\tb\n\t\\end{aligned}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 

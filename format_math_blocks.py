@@ -287,7 +287,12 @@ def _strip_trailing_punctuation(text: str) -> str:
     return result
 
 
-def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: bool = False) -> str:
+def _format_inner_text(
+    inner_text: str,
+    indent_level: int = 0,
+    force_indent: bool = False,
+    strip_tail: bool = True,
+) -> str:
     r"""规范化行间公式内部换行，并删除公式末尾多余的英文标点。
 
     以换行标记 \\（两个反斜杠）或 \cr 切分逻辑行；逻辑行内含换行的空白序列
@@ -305,6 +310,8 @@ def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: boo
                       每嵌套一层环境递增 1）
         force_indent: 是否强制应用缩进（即使没有嵌套环境且 indent_level==0）。
                       用于 equation/equation* 等需要缩进内容的环境。
+        strip_tail: 当前内容是否位于整个公式的末尾。为 True 时会删除最后的标点，
+                    但 cases 环境例外（因为可能有多行各自的标点）。
     """
     if inner_text.strip(" \t\r\n") == "":
         return ""
@@ -330,7 +337,8 @@ def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: boo
                 continue
             collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
             stripped = collapsed.strip(" \t")
-            if index == last_content_index:
+            # 只在最后一个内容片段且 strip_tail=True 时删除标点
+            if index == last_content_index and strip_tail:
                 stripped = _strip_trailing_punctuation(stripped)
             if stripped:
                 rendered.append(stripped)
@@ -342,6 +350,18 @@ def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: boo
 
     # 处理含环境的情况
     output_parts: list[str] = []
+
+    # 先找出最后一个有意义的片段索引（环境或非空文本）
+    last_meaningful_index = -1
+    for i in range(len(fragments) - 1, -1, -1):
+        frag = fragments[i]
+        if isinstance(frag, _EnvironmentFragment):
+            last_meaningful_index = i
+            break
+        elif isinstance(frag, str) and frag.strip(" \t\r\n"):
+            last_meaningful_index = i
+            break
+
     for i, fragment in enumerate(fragments):
         if isinstance(fragment, str):
             # 普通文本片段：应用换行拼接逻辑
@@ -371,9 +391,16 @@ def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: boo
                 output_parts.append("\n")
             # 输出 \begin{...} 独占一行
             output_parts.append(indent + env_frag.begin_marker + "\n")
+
+            # 判断是否应该删除这个环境内容的末尾标点
+            # 条件：(1) 这是最后一个有意义的片段 (2) strip_tail 为 True (3) 不是 cases 环境
+            is_last_meaningful = (i == last_meaningful_index)
+            is_cases_env = _strip_star(env_frag.env_name).lower() == "cases"
+            should_strip = strip_tail and is_last_meaningful and not is_cases_env
+
             # 递归格式化环境内容（indent_level + 1 会产生更深的缩进）
             formatted_inner = _format_inner_text(
-                env_frag.inner_content, indent_level + 1, force_indent=False
+                env_frag.inner_content, indent_level + 1, force_indent=False, strip_tail=should_strip
             )
             if formatted_inner:
                 output_parts.append(formatted_inner)
@@ -392,11 +419,35 @@ def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: boo
     if result.endswith("\n"):
         result = result[:-1]
 
-    # 仅在最外层删除末尾标点
-    if indent_level == 0:
-        result = _strip_trailing_punctuation(result)
-        # 删除标点后可能留下的尾部空白（包括换行）
-        result = result.rstrip(" \t\n")
+    # 如果需要删除末尾标点（strip_tail=True）
+    if strip_tail:
+        # 如果内容有多行且带缩进，需要单独处理最后一行
+        if "\n" in result and (force_indent or indent_level > 0 or any(line.startswith("\t") for line in result.split("\n"))):
+            lines = result.split("\n")
+            # 找到最后一个非空行
+            for i in range(len(lines) - 1, -1, -1):
+                if lines[i].strip():
+                    # 提取缩进和内容
+                    indent_len = len(lines[i]) - len(lines[i].lstrip("\t"))
+                    indent_str = lines[i][:indent_len]
+                    content = lines[i][indent_len:]
+                    # 删除内容的末尾标点
+                    content_stripped = _strip_trailing_punctuation(content)
+                    if content_stripped:
+                        # 还有内容，保留这一行
+                        lines[i] = indent_str + content_stripped
+                        # 删除这一行之后的所有行
+                        lines = lines[:i+1]
+                    else:
+                        # 删除标点后变成空行，整行删除
+                        lines = lines[:i]
+                    break
+            result = "\n".join(lines)
+        else:
+            # 简单情况：直接删除末尾标点
+            result = _strip_trailing_punctuation(result)
+            # 删除标点后可能留下的尾部空白（包括换行）
+            result = result.rstrip(" \t\n")
 
     return result
 
