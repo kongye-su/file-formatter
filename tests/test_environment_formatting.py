@@ -91,9 +91,17 @@ class NestedEnvironmentTests(unittest.TestCase):
 
 
 class EnvironmentNameMatchingTests(unittest.TestCase):
-    def test_lenient_star_matching_begin_star_end_no_star(self):
+    def test_star_must_match_exactly(self):
+        # \begin{aligned*} must match \end{aligned*}, not \end{aligned}
         original = "$$\n\\begin{aligned*} a \\\\ b \\end{aligned}\n$$\n"
-        expected = "$$\n\t\\begin{aligned*}\n\t\ta \\\\ \n\t\tb\n\t\\end{aligned}\n$$\n"
+        with self.assertRaises(ValueError) as ctx:
+            format_math_blocks.format_text(original)
+        self.assertIn("aligned*", str(ctx.exception))
+
+    def test_star_environments_work_when_matched(self):
+        # \begin{equation*} with \end{equation*} should work
+        original = "$$\n\\begin{aligned*} a \\\\ b \\end{aligned*}\n$$\n"
+        expected = "$$\n\t\\begin{aligned*}\n\t\ta \\\\ \n\t\tb\n\t\\end{aligned*}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 

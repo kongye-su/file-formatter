@@ -34,11 +34,19 @@ class EnvironmentHelperTests(unittest.TestCase):
         self.assertEqual(pos, 52)
         self.assertEqual(marker, r"\end{array}")
 
-    def test_find_matching_end_lenient_star_matching(self):
+    def test_find_matching_end_star_must_match(self):
+        # Star must match exactly
         text = r"\begin{aligned*} content \end{aligned}"
+        with self.assertRaises(ValueError) as ctx:
+            format_math_blocks._find_matching_end(text, 17, "aligned*")
+        self.assertIn("aligned*", str(ctx.exception))
+
+    def test_find_matching_end_star_matched(self):
+        # When star matches, it works
+        text = r"\begin{aligned*} content \end{aligned*}"
         pos, marker = format_math_blocks._find_matching_end(text, 17, "aligned*")
         self.assertEqual(pos, 25)
-        self.assertEqual(marker, r"\end{aligned}")
+        self.assertEqual(marker, r"\end{aligned*}")
 
     def test_find_matching_end_mismatched_names_raises(self):
         text = r"\begin{array} content \end{matrix}"

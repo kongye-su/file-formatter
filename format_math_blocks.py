@@ -148,7 +148,7 @@ def _strip_star(env_name: str) -> str:
 def _find_matching_end(text: str, start_pos: int, begin_env_name: str) -> tuple[int, str]:
     r"""找到与 \begin{begin_env_name} 配对的 \end{...}。
 
-    采用深度计数法处理同名环境嵌套。宽松匹配：去除星号后比较环境名。
+    采用深度计数法处理同名环境嵌套。星号必须完全匹配。
 
     参数：
         text: 要搜索的文本
@@ -163,7 +163,6 @@ def _find_matching_end(text: str, start_pos: int, begin_env_name: str) -> tuple[
     抛出：
         ValueError: 如果找不到匹配的 \end
     """
-    begin_name_normalized = _strip_star(begin_env_name)
     depth = 1
     position = start_pos
 
@@ -181,12 +180,14 @@ def _find_matching_end(text: str, start_pos: int, begin_env_name: str) -> tuple[
 
         if next_begin is not None and next_begin.start() < next_end.start():
             nested_name = next_begin.group(1)
-            if _strip_star(nested_name) == begin_name_normalized:
+            # 星号必须完全匹配
+            if nested_name == begin_env_name:
                 depth += 1
             position = next_begin.end()
         else:
             end_name = next_end.group(1)
-            if _strip_star(end_name) == begin_name_normalized:
+            # 星号必须完全匹配
+            if end_name == begin_env_name:
                 depth -= 1
                 if depth == 0:
                     return (next_end.start(), next_end.group(0))
