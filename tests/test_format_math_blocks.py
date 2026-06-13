@@ -137,7 +137,7 @@ class FormatterTests(unittest.TestCase):
     def test_equation_environment_joins_internal_lines(self):
         formatter = self.load_module()
         original = "\\begin{equation*}[opt]\nx\n= y\n\\end{equation*}\n"
-        expected = "\\begin{equation*}[opt]\nx = y\n\\end{equation*}\n"
+        expected = "\\begin{equation*}[opt]\n\tx = y\n\\end{equation*}\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_dollar_block_splits_same_line_text_before_and_after_formula(self):
@@ -161,7 +161,7 @@ class FormatterTests(unittest.TestCase):
         expected = (
             "Lead\n"
             "\\begin{equation*}[example]\n"
-            "x = y\n"
+            "\tx = y\n"
             "\\end{equation*}\n"
             "tail\n"
             "\n"

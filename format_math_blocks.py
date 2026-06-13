@@ -34,6 +34,7 @@ class FormulaSegment:
     start_marker: str
     inner_text: str
     end_marker: str
+    is_environment: bool = False  # True for equation/equation*, False for $$
 
 
 def parse_segments(text: str) -> list[str | FormulaSegment]:
@@ -91,6 +92,7 @@ def parse_segments(text: str) -> list[str | FormulaSegment]:
                 start_marker=token,
                 inner_text=text[match.end():end_index],
                 end_marker=end_marker,
+                is_environment=True,  # equation/equation* are environments
             )
         )
         position = end_index + len(end_marker)
@@ -285,7 +287,7 @@ def _strip_trailing_punctuation(text: str) -> str:
     return result
 
 
-def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
+def _format_inner_text(inner_text: str, indent_level: int = 0, force_indent: bool = False) -> str:
     r"""规范化行间公式内部换行，并删除公式末尾多余的英文标点。
 
     以换行标记 \\（两个反斜杠）或 \cr 切分逻辑行；逻辑行内含换行的空白序列
@@ -301,6 +303,8 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
         indent_level: 当前缩进层级（0 表示公式内最外层；
                       当有环境时，从 1 个 tab 开始；
                       每嵌套一层环境递增 1）
+        force_indent: 是否强制应用缩进（即使没有嵌套环境且 indent_level==0）。
+                      用于 equation/equation* 等需要缩进内容的环境。
     """
     if inner_text.strip(" \t\r\n") == "":
         return ""
@@ -312,10 +316,10 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
     # 切分环境与普通文本
     fragments = _split_environments(inner_text)
 
-    # 如果没有环境且在最外层（indent_level == 0），应用原有的换行拼接逻辑
-    # （无缩进，保持向后兼容）。但如果 indent_level > 0，说明我们在环境内部，
-    # 需要应用缩进。
-    if len(fragments) == 1 and isinstance(fragments[0], str) and indent_level == 0:
+    # 如果没有环境且在最外层（indent_level == 0），且不强制缩进，应用原有的换行拼接逻辑
+    # （无缩进，保持向后兼容）。但如果 indent_level > 0，或 force_indent==True，
+    # 说明我们在环境内部或被要求缩进，需要应用缩进。
+    if len(fragments) == 1 and isinstance(fragments[0], str) and indent_level == 0 and not force_indent:
         pieces = _LINE_BREAK.split(inner_text)
         last_content_index = len(pieces) - 1
         rendered: list[str] = []
@@ -369,7 +373,7 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
             output_parts.append(indent + env_frag.begin_marker + "\n")
             # 递归格式化环境内容（indent_level + 1 会产生更深的缩进）
             formatted_inner = _format_inner_text(
-                env_frag.inner_content, indent_level + 1
+                env_frag.inner_content, indent_level + 1, force_indent=False
             )
             if formatted_inner:
                 output_parts.append(formatted_inner)
@@ -398,7 +402,9 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
 
 
 def _format_formula_segment(segment: FormulaSegment) -> str:
-    inner = _format_inner_text(segment.inner_text)
+    # equation/equation* 环境需要缩进其内容，$$ 则不需要
+    force_indent = segment.is_environment
+    inner = _format_inner_text(segment.inner_text, indent_level=0, force_indent=force_indent)
     lines = [segment.start_marker]
     if inner:
         lines.append(inner)
