@@ -36,13 +36,13 @@ class FormatterTests(unittest.TestCase):
     def test_double_backslash_splits_into_lines(self):
         formatter = self.load_module()
         original = "$$\na\\\\\nb\n$$\n"
-        expected = "$$\na\\\\ \nb\n$$\n"
+        expected = "$$\na \\\\ \nb\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_mid_line_double_backslash_also_breaks(self):
         formatter = self.load_module()
         original = "$$\na \\\\ b\n$$\n"
-        expected = "$$\na\\\\ \nb\n$$\n"
+        expected = "$$\na \\\\ \nb\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_single_backslash_does_not_break(self):
@@ -60,13 +60,13 @@ class FormatterTests(unittest.TestCase):
     def test_cr_splits_into_lines_and_is_preserved(self):
         formatter = self.load_module()
         original = "$$\na \\cr b\n$$\n"
-        expected = "$$\na\\cr \nb\n$$\n"
+        expected = "$$\na \\cr \nb\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_cr_with_newline_around_marker(self):
         formatter = self.load_module()
         original = "$$\na\n\\cr\nb\n$$\n"
-        expected = "$$\na\\cr \nb\n$$\n"
+        expected = "$$\na \\cr \nb\n$$\n"
         self.assertEqual(formatter.format_text(original), expected)
 
     def test_trailing_comma_is_removed(self):

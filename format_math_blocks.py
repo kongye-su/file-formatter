@@ -321,7 +321,8 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
         rendered: list[str] = []
         for index, piece in enumerate(pieces):
             if index % 2 == 1:
-                rendered.append(piece + " \n")
+                # 这是换行标记 (\\ 或 \cr)，前面加空格后面加换行
+                rendered.append(" " + piece + " \n")
                 continue
             collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)
             stripped = collapsed.strip(" \t")
@@ -345,8 +346,8 @@ def _format_inner_text(inner_text: str, indent_level: int = 0) -> str:
             pieces = _LINE_BREAK.split(fragment)
             for index, piece in enumerate(pieces):
                 if index % 2 == 1:
-                    # 这是换行标记 (\\ 或 \cr)
-                    output_parts.append(piece + " \n")
+                    # 这是换行标记 (\\ 或 \cr)，前面加空格后面加换行
+                    output_parts.append(" " + piece + " \n")
                     continue
                 # 这是普通文本内容
                 collapsed = _NEWLINE_WHITESPACE.sub(" ", piece)

@@ -16,25 +16,25 @@ import format_math_blocks
 class BasicEnvironmentFormattingTests(unittest.TestCase):
     def test_single_array_environment_with_indentation(self):
         original = "$$\n\\begin{array}{c} a \\\\ b \\end{array}\n$$\n"
-        expected = "$$\n\t\\begin{array}{c}\n\t\ta\\\\ \n\t\tb\n\t\\end{array}\n$$\n"
+        expected = "$$\n\t\\begin{array}{c}\n\t\ta \\\\ \n\t\tb\n\t\\end{array}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
     def test_environment_content_indented_deeper_than_delimiters(self):
         original = "$$\n\\begin{cases} a & x > 0 \\\\ b & x \\le 0 \\end{cases}\n$$\n"
-        expected = "$$\n\t\\begin{cases}\n\t\ta & x > 0\\\\ \n\t\tb & x \\le 0\n\t\\end{cases}\n$$\n"
+        expected = "$$\n\t\\begin{cases}\n\t\ta & x > 0 \\\\ \n\t\tb & x \\le 0\n\t\\end{cases}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
     def test_environment_with_text_before(self):
         original = "$$\nx = \\begin{array}{c} a \\\\ b \\end{array}\n$$\n"
-        expected = "$$\n\tx =\n\t\\begin{array}{c}\n\t\ta\\\\ \n\t\tb\n\t\\end{array}\n$$\n"
+        expected = "$$\n\tx =\n\t\\begin{array}{c}\n\t\ta \\\\ \n\t\tb\n\t\\end{array}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
     def test_environment_with_text_after(self):
         original = "$$\n\\begin{array}{c} a \\\\ b \\end{array} + y\n$$\n"
-        expected = "$$\n\t\\begin{array}{c}\n\t\ta\\\\ \n\t\tb\n\t\\end{array}\n\t+ y\n$$\n"
+        expected = "$$\n\t\\begin{array}{c}\n\t\ta \\\\ \n\t\tb\n\t\\end{array}\n\t+ y\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
@@ -46,7 +46,7 @@ class NestedEnvironmentTests(unittest.TestCase):
             "$$\n"
             "\t\\begin{array}{c}\n"
             "\t\t\\begin{pmatrix}\n"
-            "\t\t\t1\\\\ \n"
+            "\t\t\t1 \\\\ \n"
             "\t\t\t2\n"
             "\t\t\\end{pmatrix}\n"
             "\t\\end{array}\n"
@@ -93,7 +93,7 @@ class NestedEnvironmentTests(unittest.TestCase):
 class EnvironmentNameMatchingTests(unittest.TestCase):
     def test_lenient_star_matching_begin_star_end_no_star(self):
         original = "$$\n\\begin{aligned*} a \\\\ b \\end{aligned}\n$$\n"
-        expected = "$$\n\t\\begin{aligned*}\n\t\ta\\\\ \n\t\tb\n\t\\end{aligned}\n$$\n"
+        expected = "$$\n\t\\begin{aligned*}\n\t\ta \\\\ \n\t\tb\n\t\\end{aligned}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
@@ -134,13 +134,13 @@ class EdgeCaseTests(unittest.TestCase):
 
     def test_environment_at_formula_start(self):
         original = "$$\n\\begin{cases} a \\\\ b \\end{cases} tail\n$$\n"
-        expected = "$$\n\t\\begin{cases}\n\t\ta\\\\ \n\t\tb\n\t\\end{cases}\n\ttail\n$$\n"
+        expected = "$$\n\t\\begin{cases}\n\t\ta \\\\ \n\t\tb\n\t\\end{cases}\n\ttail\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
     def test_environment_at_formula_end(self):
         original = "$$\nhead \\begin{cases} a \\\\ b \\end{cases}\n$$\n"
-        expected = "$$\n\thead\n\t\\begin{cases}\n\t\ta\\\\ \n\t\tb\n\t\\end{cases}\n$$\n"
+        expected = "$$\n\thead\n\t\\begin{cases}\n\t\ta \\\\ \n\t\tb\n\t\\end{cases}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
@@ -148,7 +148,7 @@ class EdgeCaseTests(unittest.TestCase):
 class InteractionWithExistingFeaturesTests(unittest.TestCase):
     def test_line_breaks_within_environment_preserved(self):
         original = "$$\n\\begin{array}{c} a \\\\ b \\cr c \\end{array}\n$$\n"
-        expected = "$$\n\t\\begin{array}{c}\n\t\ta\\\\ \n\t\tb\\cr \n\t\tc\n\t\\end{array}\n$$\n"
+        expected = "$$\n\t\\begin{array}{c}\n\t\ta \\\\ \n\t\tb \\cr \n\t\tc\n\t\\end{array}\n$$\n"
         result = format_math_blocks.format_text(original)
         self.assertEqual(result, expected)
 
@@ -197,7 +197,7 @@ class CLIEnvironmentTests(unittest.TestCase):
                 "Text\n$$\n"
                 "\t\\begin{array}{c}\n"
                 "\t\t\\begin{pmatrix}\n"
-                "\t\t\t1\\\\ \n"
+                "\t\t\t1 \\\\ \n"
                 "\t\t\t2\n"
                 "\t\t\\end{pmatrix}\n"
                 "\t\\end{array}\n"
@@ -224,7 +224,7 @@ class CLIEnvironmentTests(unittest.TestCase):
             expected = (
                 "$$\n"
                 "\t\\begin{cases}\n"
-                "\t\ta\\\\ \n"
+                "\t\ta \\\\ \n"
                 "\t\tb\n"
                 "\t\\end{cases}\n"
                 "$$\n"
